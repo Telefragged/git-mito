@@ -225,12 +225,22 @@ impl WorktreeGuard {
         Ok(())
     }
 
-    /// Brings the files to HEAD with `git reset --hard`, which touches only
-    /// what differs from the source. Returns HEAD.
+    /// Brings the files to HEAD. From a source, a two-way merge from its
+    /// commit, which the copied index matches, compares only the paths that
+    /// differ between the two trees; `git reset --hard` would stat every
+    /// file. `--reset` overwrites untracked and ignored files in the way, as
+    /// `git reset --hard` does. Returns HEAD.
     pub fn checkout(&mut self) -> Result<gix::ObjectId> {
         let head = self.head;
-        if self.source_commit != Some(head) {
-            git::run(&self.path, ["reset", "--hard", "--quiet"])?;
+        match self.source_commit {
+            Some(commit) if commit == head => {}
+            Some(commit) => {
+                let commit = commit.to_string();
+                git::run(&self.path, ["read-tree", "--reset", "-u", &commit, "HEAD"])?;
+            }
+            None => {
+                git::run(&self.path, ["reset", "--hard", "--quiet"])?;
+            }
         }
         Ok(head)
     }
