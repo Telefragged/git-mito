@@ -91,7 +91,9 @@ fn linked_worktrees(
 }
 
 fn is_base(mito: &Mito, path: &Path) -> bool {
-    path.starts_with(mito.bases_dir().canonicalize().unwrap_or_default())
+    mito.bases_dir()
+        .canonicalize()
+        .is_ok_and(|bases| path.starts_with(bases))
 }
 
 /// Completes the worktrees `remove` takes: every linked one except the bases.
@@ -109,7 +111,7 @@ fn worktree_candidates(current: &OsStr) -> Option<Vec<CompletionCandidate>> {
         .ok()?
         .filter(|(path, _)| !is_base(&mito, path))
         .filter_map(|(path, wt)| {
-            // Both are canonical, so relative to `/` they hold only the
+            // Both are canonical, so relative to `/` they contain only the
             // plain components the function requires.
             let shown = if absolute {
                 path

@@ -3,7 +3,7 @@
 #
 #   tests/scenario.sh <empty-dir-on-btrfs>
 #
-# Expects `git-mito` on PATH. Used by the NixOS VM test and runnable locally.
+# Requires `git-mito` on PATH. Used by the NixOS VM test and runnable locally.
 set -euo pipefail
 
 work=${1:?usage: scenario.sh <empty-dir-on-btrfs>}
@@ -44,9 +44,16 @@ printf 'target/\n' >.gitignore
 git add -A
 git commit -qm one
 
+step "remove takes a worktree in a repository without a base"
+git worktree add -q ../wt-plain
+git mito remove ../wt-plain
+[[ -e ../wt-plain ]] && fail "wt-plain still exists"
+[[ -e .mito ]] && fail "remove of a worktree created mito's state directory"
+git branch -q -D wt-plain
+
 step "first update creates the base and runs on-update in it"
 # on-update builds an ignored artifact and counts its runs; each base is a
-# snapshot of the last, so the count carries over.
+# snapshot of the last, so the count continues from it.
 echo /.mito.toml >>.git/info/exclude
 cat >.mito.toml <<'TOML'
 [base]
@@ -71,7 +78,7 @@ git mito add ../wt1
 is_subvolume ../wt1 || fail "wt1 is not a subvolume"
 assert_eq "$(git -C ../wt1 branch --show-current)" wt1 "wt1 branch"
 assert_eq "$(git -C ../wt1 rev-parse HEAD)" "$(git rev-parse main)" "wt1 commit"
-assert_eq "$(cat ../wt1/target/out)" artifact "artifact carried over"
+assert_eq "$(cat ../wt1/target/out)" artifact "the snapshot contains the artifact"
 assert_eq "$(git -C ../wt1 rev-parse --git-dir)" "$work/repo/.git/worktrees/wt1" "wt1 gitdir"
 assert_clean ../wt1
 # The copied index must already match: no entry should need refreshing.
@@ -246,7 +253,7 @@ assert_eq "$(git worktree list | grep -c '\.mito/bases/')" 1 "failed base unregi
 mv ../mito.toml.good .mito.toml
 
 step "concurrent updates: the newer revision wins, not the last to finish"
-# A commit holding a `hold` file has a on-update that signals on the `started`
+# A commit that contains a `hold` file has a on-update that signals on the `started`
 # FIFO, then blocks reading `release` until the test lets it go.
 mkfifo ../started ../release
 mv .mito.toml ../mito.toml.saved
@@ -343,7 +350,7 @@ rm -rf ".mito/bases/$next"
 git mito update --force || fail "update picked the half-deleted base's id"
 git worktree remove -ff ".mito/bases/$next"
 
-step "a split index carries over"
+step "a worktree of a base with a split index has one"
 git config core.splitIndex true
 git commit -q --allow-empty -m split
 git mito update
@@ -377,8 +384,8 @@ mv ../mito.toml.saved .mito.toml
 rm ../started
 
 step "a same-sized change by on-update shows in worktrees"
-# Within the second `reset --hard` wrote the index, so git can't tell from the
-# file's mtime against the worktree's copy of the index, which is newer; only
+# Within the second `reset --hard` wrote the index, so git can't detect it from
+# the file's mtime against the worktree's copy of the index, which is newer; only
 # the base's index, refreshed after on-update, records the change.
 cp .mito.toml ../mito.toml.saved
 printf '[base]\non-update = "echo CHANGED >keep"\n' >.mito.toml
