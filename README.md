@@ -212,6 +212,6 @@ tests/scenario.sh <empty-dir-on-btrfs>   # end-to-end, with git-mito on PATH
 tests/mito-worktree-hook.sh <empty-dir-on-btrfs>   # the Claude Code hook,
                           # with git-mito and jq on PATH
 nix flake check           # unit tests, shell completions (tests/completions.sh)
-                          # and a NixOS VM test (needs KVM)
+                          # and a NixOS VM test
 crate2nix generate        # after changing dependencies; commit Cargo.nix
 ```
