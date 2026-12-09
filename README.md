@@ -161,6 +161,29 @@ source <(COMPLETE=zsh git-mito)    # ~/.zshrc, after compinit
 COMPLETE=fish git-mito | source    # ~/.config/fish/config.fish
 ```
 
+## Claude Code
+
+`mito-worktree-hook` is a
+[hook](https://code.claude.com/docs/en/hooks#worktreecreate) that makes Claude
+Code create its worktrees with `git mito add` when using worktree isolation.
+Run it for these three events in `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "WorktreeCreate": [
+      { "hooks": [{ "type": "command", "command": "mito-worktree-hook" }] }
+    ],
+    "WorktreeRemove": [
+      { "hooks": [{ "type": "command", "command": "mito-worktree-hook" }] }
+    ],
+    "SubagentStop": [
+      { "hooks": [{ "type": "command", "command": "mito-worktree-hook" }] }
+    ]
+  }
+}
+```
+
 ## Requirements and limitations
 
 - mito invokes the `git` binary (tested with 2.56) for everything that writes a
@@ -186,6 +209,8 @@ nix develop               # toolchain, crate2nix, libclang for bindgen
                           # (or `direnv allow` to load it on cd)
 cargo build
 tests/scenario.sh <empty-dir-on-btrfs>   # end-to-end, with git-mito on PATH
+tests/mito-worktree-hook.sh <empty-dir-on-btrfs>   # the Claude Code hook,
+                          # with git-mito and jq on PATH
 nix flake check           # unit tests, shell completions (tests/completions.sh)
                           # and a NixOS VM test (needs KVM)
 crate2nix generate        # after changing dependencies; commit Cargo.nix

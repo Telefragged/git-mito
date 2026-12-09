@@ -1,10 +1,12 @@
 # Runs tests/scenario.sh as an unprivileged user on a scratch btrfs disk,
-# once without and once with the `user_subvol_rm_allowed` mount option.
+# once without and once with the `user_subvol_rm_allowed` mount option, then
+# tests/mito-worktree-hook.sh against the hook of the package.
 {
   testers,
   git,
   git-mito,
   btrfs-progs,
+  jq,
 }:
 testers.runNixOSTest {
   name = "git-mito";
@@ -15,12 +17,15 @@ testers.runNixOSTest {
       git
       git-mito
       btrfs-progs
+      jq
     ];
     users.users.alice.isNormalUser = true;
   };
 
   testScript = ''
     scenario = "bash ${../tests/scenario.sh}"
+    hook_test = "bash ${../tests/mito-worktree-hook.sh}"
+    hook = "${git-mito}/bin/mito-worktree-hook"
 
     machine.wait_for_unit("multi-user.target")
     machine.succeed(
@@ -40,5 +45,8 @@ testers.runNixOSTest {
         out = machine.succeed(f"su - alice -c '{scenario} /mnt/btrfs/alice/fast' 2>&1")
         print(out)
         assert "warning: deleting" not in out, "unexpected slow-delete warning"
+
+    with subtest("the Claude Code hook creates and removes worktrees"):
+        print(machine.succeed(f"su - alice -c '{hook_test} /mnt/btrfs/alice/hook {hook}' 2>&1"))
   '';
 }
